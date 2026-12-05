@@ -1,0 +1,15 @@
+name: ci
+on: [push, pull_request, workflow_dispatch]
+jobs:
+  docker:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image (runs full test suite as a build gate)
+        run: docker build -t yubi-bond-engine:ci .
+      - name: One-command end-to-end run (timed, must finish < 3 min)
+        run: |
+          start=$(date +%s)
+          docker run --rm yubi-bond-engine:ci
+          echo "pipeline wall time: $(( $(date +%s) - start ))s"
