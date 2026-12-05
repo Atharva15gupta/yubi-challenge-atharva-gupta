@@ -5,7 +5,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: One-command build + run (lint, types, tests are a build gate; must finish < 3 min)
         run: |
           start=$(date +%s)
@@ -28,4 +28,17 @@ jobs:
           print(f"| Batch YTM + risk | {bt['bonds_per_s']:,} bonds/s ({bt['speedup_vs_scalar']}x), max yield err {bt['max_abs_yield_error']:.1e} |")
           print(f"| Batch tick reprice | {t['bonds_per_s']:,} bonds/s |")
           print(f"| End-to-end engine | {b['end_to_end']['quotes_per_s']:,} quotes/s |")
+          PY
+      - name: Publish benchmark as public annotations
+        run: |
+          python3 - <<'PY'
+          import json, os
+          b = json.load(open("out/benchmark.json"))
+          s, bt, t, e = b["scalar_ytm_plus_risk"], b["batch_ytm_plus_risk"], b["batch_tick_reprice"], b["end_to_end"]
+          w = b["workload"]
+          print(f"::notice title=Benchmark env::{b['environment']['cpu_count']} vCPU, {b['environment']['platform']}, "
+                f"{w['n_quotes']} quotes / {w['n_bonds']} bonds / {w['total_cashflows']} cash flows, make-run wall {os.environ['WALL_S']}s")
+          print(f"::notice title=Benchmark results::scalar p50 {s['p50_us']}us p99 {s['p99_us']}us {s['bonds_per_s']}/s | "
+                f"batch {bt['bonds_per_s']}/s ({bt['speedup_vs_scalar']}x, err {bt['max_abs_yield_error']:.1e}) | "
+                f"tick {t['bonds_per_s']}/s | e2e {e['quotes_per_s']} quotes/s")
           PY
