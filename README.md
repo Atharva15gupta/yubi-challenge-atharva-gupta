@@ -23,7 +23,7 @@ make run
 
 This is equivalent to `docker build -t yubi-bond-engine:1.0.0 . && docker run --rm yubi-bond-engine:1.0.0`.
 
-What it does (about 30 s locally, well under the 3-minute budget):
+What it does (77 s end to end on a GitHub-hosted runner, well under the 3-minute budget):
 
 1. **Build**: a verification stage installs the hash-pinned toolchain and runs ruff, mypy and the full test suite. The production stage then ships **numpy only**. A failing check fails the build.
 2. **Sample run**: prices the shipped dataset `data/sample/` (300 bonds, 2,000 quotes).
@@ -120,15 +120,16 @@ Dates are ISO `YYYY-MM-DD`. Units: prices per 100 face, `coupon_pct` and `YIELD`
 
 Hypothesis runs **derandomised**, so every CI run explores the same examples and verdicts are reproducible. Static checks: `ruff check`, `ruff format --check` and `mypy` (all clean); `zip(..., strict=True)` is used wherever paired sequences must match in length.
 
-## Benchmark (latest local run)
+## Benchmark
 
-Windows 11, 16 logical CPUs, Python 3.12.10, numpy 2.2.6, single thread. Workload: 99,145 quotes on 19,798 bonds, 2.32M cash flows.
+Measured on every CI run on a GitHub-hosted Linux runner (4 vCPU), inside the Docker image: Python 3.12.10, numpy 2.2.6, single thread. Workload: 99,138 quotes on 19,799 bonds, 2.35M cash flows. The figures are posted as annotations on each run in the Actions tab.
 
 | Path | Result |
 |---|---|
-| Scalar YTM + full risk, per bond | p50 15.7 µs · p99 509 µs · p99.9 814 µs · 22k bonds/s |
-| Batch YTM + full risk | 195k bonds/s (8.7× scalar), max yield deviation from the true yield 1.7e-11 |
-| Batch reprice on a market tick (cash flows cached) | 2.3M bonds/s |
-| End-to-end engine (validate → price → risk → quotes → rounded output) | 17.4k quotes/s |
+| Full `make run`: build, lint, types, 126 tests, sample + stress run, benchmark | 77 s |
+| Scalar YTM + full risk, per bond | p50 22 µs · p99 542 µs · 17k bonds/s |
+| Batch YTM + full risk | 719k bonds/s (42× scalar), max yield deviation from the true yield 1.6e-11 |
+| Batch reprice on a market tick (cash flows cached) | 10.3M bonds/s |
+| End-to-end engine (validate → price → risk → quotes → rounded output) | 17.3k quotes/s |
 
 The pipeline writes the full figures to `out/benchmark.json`.
