@@ -17,9 +17,9 @@ Conventions implemented (ISDA 2006 Definitions section 4.16 / ICMA Rule 251):
 from __future__ import annotations
 
 import calendar as _calendar
+from collections.abc import Sequence
 from datetime import date
 from enum import Enum
-from typing import Sequence
 
 from .errors import InvalidTermSheet
 
@@ -35,7 +35,7 @@ class DayCount(str, Enum):
     ACT_ACT_ICMA = "ACT/ACT-ICMA"
 
     @classmethod
-    def parse(cls, raw: str) -> "DayCount":
+    def parse(cls, raw: str) -> DayCount:
         key = str(raw).strip().upper().replace(" ", "").replace("_", "/")
         try:
             return _ALIASES[key]

@@ -15,7 +15,6 @@ from bondengine.pricing import (
     yield_from_dirty,
     zspread_from_dirty,
 )
-
 from conftest import bond_and_settle
 
 CURVE = ZeroCurve([0.25, 1, 3, 5, 10, 30], [0.055, 0.058, 0.062, 0.065, 0.068, 0.07])
@@ -29,15 +28,15 @@ def test_batch_equals_scalar(items, data):
     fm = FlowMatrix(flows)
 
     p_b = fm.dirty_from_yield(ys)
-    p_s = np.array([dirty_from_yield(fs, y) for fs, y in zip(flows, ys)])
+    p_s = np.array([dirty_from_yield(fs, y) for fs, y in zip(flows, ys, strict=True)])
     np.testing.assert_allclose(p_b, p_s, rtol=1e-12, atol=1e-10)
 
     y_b, ok = fm.yield_from_dirty(p_s)
     assert ok.all()
-    np.testing.assert_allclose(y_b, [yield_from_dirty(fs, p) for fs, p in zip(flows, p_s)], atol=1e-9)
+    np.testing.assert_allclose(y_b, [yield_from_dirty(fs, p) for fs, p in zip(flows, p_s, strict=True)], atol=1e-9)
 
     rb = fm.risk_from_yield(ys)
-    for i, (fs, y) in enumerate(zip(flows, ys)):
+    for i, (fs, y) in enumerate(zip(flows, ys, strict=True)):
         rs = risk_from_yield(fs, y)
         assert rb.modified_duration[i] == pytest.approx(rs.modified_duration, rel=1e-11)
         assert rb.convexity[i] == pytest.approx(rs.convexity, rel=1e-11)
@@ -47,7 +46,9 @@ def test_batch_equals_scalar(items, data):
     np.testing.assert_allclose(pc, [dirty_from_curve(fs, CURVE, 0.01) for fs in flows], rtol=1e-12)
     z_b, zok = fm.zspread_from_dirty(CURVE, pc)
     assert zok.all()
-    np.testing.assert_allclose(z_b, [zspread_from_dirty(fs, CURVE, p) for fs, p in zip(flows, pc)], atol=1e-9)
+    np.testing.assert_allclose(
+        z_b, [zspread_from_dirty(fs, CURVE, p) for fs, p in zip(flows, pc, strict=True)], atol=1e-9
+    )
 
 
 @given(st.lists(bond_and_settle(), min_size=2, max_size=10), st.data())
@@ -64,8 +65,9 @@ def test_row_result_independent_of_batch_composition(items, data):
 
 
 def test_unreachable_targets_flagged_not_clamped():
-    from conftest import make_bond
     from datetime import date
+
+    from conftest import make_bond
 
     fs = build_flows(make_bond(), date(2025, 10, 15))
     fm = FlowMatrix([fs, fs, fs, fs])

@@ -12,7 +12,6 @@ from bondengine.curve import ZeroCurve, bootstrap, bootstrap_par_curve, par_inst
 from bondengine.errors import InvalidMarketData
 from bondengine.flows import build_flows
 from bondengine.pricing import dirty_from_curve
-
 from conftest import make_bond
 
 TENORS = [0.25, 0.5, 1, 2, 3, 5, 7, 10, 15, 20, 30]
@@ -44,7 +43,7 @@ def par_curves(draw):
 def test_every_par_instrument_reprices_to_100(par):
     """Core bootstrap invariant: the curve reproduces every input quote (any shape: humped, inverted...)."""
     curve = bootstrap_par_curve(TENORS, par, 2)
-    for t, y in zip(TENORS, par):
+    for t, y in zip(TENORS, par, strict=True):
         assert pv(curve, par_instrument(t, y, 2)) == pytest.approx(100.0, abs=1e-9)
 
 

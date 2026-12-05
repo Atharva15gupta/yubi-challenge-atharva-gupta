@@ -72,7 +72,7 @@ def run_benchmark(
         except BondEngineError:
             continue
     ys = np.array([rng.uniform(0.045, 0.14) for _ in flows])
-    cleans = np.array([clean_from_yield(fs, y) for fs, y in zip(flows, ys)])
+    cleans = np.array([clean_from_yield(fs, y) for fs, y in zip(flows, ys, strict=True)])
 
     # scalar: per-bond latency of (clean -> YTM -> full risk)
     sample = rng.sample(range(len(flows)), min(scalar_sample, len(flows)))
@@ -91,11 +91,11 @@ def run_benchmark(
     batch_times = []
     for _ in range(repeats):
         t = time.perf_counter()
-        y, ok = fm.yield_from_clean(cleans)
-        fm.risk_from_yield(y)
+        y_fit, _ = fm.yield_from_clean(cleans)
+        fm.risk_from_yield(y_fit)
         batch_times.append(time.perf_counter() - t)
     batch_s = statistics.median(batch_times)
-    max_err = float(np.nanmax(np.abs(y - ys)))
+    max_err = float(np.nanmax(np.abs(y_fit - ys)))
 
     # market-tick reprice: yields move, cash flows are cached
     tick_times = []
@@ -114,7 +114,13 @@ def run_benchmark(
             "cpu_count": os.cpu_count(),
             "seed": seed,
         },
-        "workload": {"n_quotes": n, "n_bonds": len(bonds), "total_cashflows": fm.nnz, "max_cashflows_per_bond": fm.max_flows, "data_prep_s": round(gen_s, 3)},
+        "workload": {
+            "n_quotes": n,
+            "n_bonds": len(bonds),
+            "total_cashflows": fm.nnz,
+            "max_cashflows_per_bond": fm.max_flows,
+            "data_prep_s": round(gen_s, 3),
+        },
         "end_to_end": {
             "median_s": round(e2e_s, 4),
             "quotes_per_s": round(n / e2e_s),

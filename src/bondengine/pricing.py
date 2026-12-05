@@ -21,8 +21,8 @@ Risk (analytic, from the same expression)::
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Callable
 
 from .curve import ZeroCurve
 from .errors import PricingError
@@ -52,13 +52,15 @@ def dirty_from_yield(fs: FlowSet, y: float) -> float:
     base = 1.0 + y / fs.frequency
     if base <= 0.0:
         raise PricingError(f"yield {y} makes the discount base non-positive")
-    return math.fsum(a * base ** (-t) for a, t in zip(fs.amounts.tolist(), fs.t_periods.tolist()))
+    return math.fsum(a * base ** (-t) for a, t in zip(fs.amounts.tolist(), fs.t_periods.tolist(), strict=True))
 
 
 def ddirty_dyield(fs: FlowSet, y: float) -> float:
     f = fs.frequency
     base = 1.0 + y / f
-    return -math.fsum((t / f) * a * base ** (-t - 1.0) for a, t in zip(fs.amounts.tolist(), fs.t_periods.tolist()))
+    return -math.fsum(
+        (t / f) * a * base ** (-t - 1.0) for a, t in zip(fs.amounts.tolist(), fs.t_periods.tolist(), strict=True)
+    )
 
 
 def clean_from_yield(fs: FlowSet, y: float) -> float:
@@ -79,30 +81,37 @@ def risk_from_yield(fs: FlowSet, y: float) -> RiskMetrics:
     f = fs.frequency
     base = 1.0 + y / f
     amts, ts = fs.amounts.tolist(), fs.t_periods.tolist()
-    pv = [a * base ** (-t) for a, t in zip(amts, ts)]
+    pv = [a * base ** (-t) for a, t in zip(amts, ts, strict=True)]
     p = math.fsum(pv)
-    mac = math.fsum((t / f) * v for t, v in zip(ts, pv)) / p
+    mac = math.fsum((t / f) * v for t, v in zip(ts, pv, strict=True)) / p
     mod = mac / base
-    conv = math.fsum(t * (t + 1.0) * v for t, v in zip(ts, pv)) / (base * base * f * f * p)
+    conv = math.fsum(t * (t + 1.0) * v for t, v in zip(ts, pv, strict=True)) / (base * base * f * f * p)
     return RiskMetrics(mac, mod, conv, mod * p * 1e-4, -mod * y)
 
 
 # --------------------------------------------------------------------- curve
 def dirty_from_curve(fs: FlowSet, curve: ZeroCurve, z: float = 0.0) -> float:
     return math.fsum(
-        a * math.exp(-(curve.zero_rate_scalar(t) + z) * t) for a, t in zip(fs.amounts.tolist(), fs.t_years.tolist())
+        a * math.exp(-(curve.zero_rate_scalar(t) + z) * t)
+        for a, t in zip(fs.amounts.tolist(), fs.t_years.tolist(), strict=True)
     )
 
 
 def _ddirty_dz(fs: FlowSet, curve: ZeroCurve, z: float) -> float:
     return -math.fsum(
-        t * a * math.exp(-(curve.zero_rate_scalar(t) + z) * t) for a, t in zip(fs.amounts.tolist(), fs.t_years.tolist())
+        t * a * math.exp(-(curve.zero_rate_scalar(t) + z) * t)
+        for a, t in zip(fs.amounts.tolist(), fs.t_years.tolist(), strict=True)
     )
 
 
 def zspread_from_dirty(fs: FlowSet, curve: ZeroCurve, dirty: float) -> float:
     return _solve_decreasing(
-        lambda z: dirty_from_curve(fs, curve, z), lambda z: _ddirty_dz(fs, curve, z), dirty, ZSPREAD_LO, ZSPREAD_HI, "z-spread"
+        lambda z: dirty_from_curve(fs, curve, z),
+        lambda z: _ddirty_dz(fs, curve, z),
+        dirty,
+        ZSPREAD_LO,
+        ZSPREAD_HI,
+        "z-spread",
     )
 
 

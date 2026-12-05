@@ -16,7 +16,6 @@ from bondengine.pricing import (
     yield_from_clean,
     zspread_from_dirty,
 )
-
 from conftest import make_bond
 
 D = date
@@ -162,10 +161,12 @@ def test_amortizing_ex_coupon_buyer_misses_coupon_and_instalment():
 
 @pytest.mark.parametrize(
     "amort",
-    [((D(2031, 2, 7), 10.0),),  # not a coupon date
-     ((D(2033, 2, 6), 10.0),),  # maturity is not an instalment date
-     ((D(2031, 2, 6), 60.0), (D(2032, 2, 6), 40.0)),  # repays 100% before maturity
-     ((D(2031, 2, 6), -5.0),)],
+    [
+        ((D(2031, 2, 7), 10.0),),  # not a coupon date
+        ((D(2033, 2, 6), 10.0),),  # maturity is not an instalment date
+        ((D(2031, 2, 6), 60.0), (D(2032, 2, 6), 40.0)),  # repays 100% before maturity
+        ((D(2031, 2, 6), -5.0),),
+    ],
 )
 def test_bad_amortization_rejected(amort):
     with pytest.raises(InvalidTermSheet):

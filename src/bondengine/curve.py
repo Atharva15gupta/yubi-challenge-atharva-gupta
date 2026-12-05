@@ -9,7 +9,7 @@ exactly.
 from __future__ import annotations
 
 import math
-from typing import Sequence
+from collections.abc import Sequence
 
 import numpy as np
 
@@ -24,7 +24,7 @@ class ZeroCurve:
     avoids exploding forwards beyond the last pillar.
     """
 
-    __slots__ = ("tenors", "rates")
+    __slots__ = ("rates", "tenors")
 
     def __init__(self, tenors: Sequence[float], rates: Sequence[float]):
         t = np.asarray(tenors, dtype=np.float64)
@@ -41,7 +41,7 @@ class ZeroCurve:
         self.rates = r
 
     @classmethod
-    def flat(cls, rate: float) -> "ZeroCurve":
+    def flat(cls, rate: float) -> ZeroCurve:
         return cls([1.0], [rate])
 
     def zero_rate(self, t):
@@ -87,11 +87,13 @@ def bootstrap(instruments: Sequence[tuple[np.ndarray, np.ndarray, float]]) -> Ze
             raise InvalidMarketData(f"two bootstrap instruments mature at {mat:.6f}y; maturities must be distinct")
 
         def pv(r: float, t=t, cf=cf, mat=mat) -> float:
-            return float(np.sum(cf * ZeroCurve(tenors + [mat], rates + [r]).discount(t)))
+            return float(np.sum(cf * ZeroCurve([*tenors, mat], [*rates, r]).discount(t)))
 
         lo, hi = BOOT_LO, BOOT_HI
         if not (pv(hi) <= price <= pv(lo)):
-            raise InvalidMarketData(f"instrument maturing at {mat:.4f}y: price {price} implies a zero rate outside [-20%, 100%]")
+            raise InvalidMarketData(
+                f"instrument maturing at {mat:.4f}y: price {price} implies a zero rate outside [-20%, 100%]"
+            )
         for _ in range(200):
             mid = 0.5 * (lo + hi)
             err = pv(mid) - price
@@ -120,9 +122,9 @@ def par_instrument(tenor: float, par_yield: float, frequency: int = 2) -> tuple[
     n = tenor * frequency
     if abs(n - round(n)) > 1e-9:
         raise InvalidMarketData(f"par tenor {tenor}y is not a whole number of {frequency}x-yearly coupons")
-    n = int(round(n))
-    times = np.arange(1, n + 1, dtype=np.float64) / frequency
-    flows = np.full(n, 100.0 * par_yield / frequency)
+    n_cpn = round(n)
+    times = np.arange(1, n_cpn + 1, dtype=np.float64) / frequency
+    flows = np.full(n_cpn, 100.0 * par_yield / frequency)
     flows[-1] += 100.0
     return times, flows, 100.0
 
@@ -131,4 +133,4 @@ def bootstrap_par_curve(tenors: Sequence[float], par_yields: Sequence[float], fr
     """Zero curve from a par-yield curve (e.g. FBIL/CCIL G-Sec par yields, semi-annual)."""
     if len(tenors) != len(par_yields):
         raise InvalidMarketData("tenors and par yields must have equal length")
-    return bootstrap([par_instrument(t, y, frequency) for t, y in zip(tenors, par_yields)])
+    return bootstrap([par_instrument(t, y, frequency) for t, y in zip(tenors, par_yields, strict=True)])

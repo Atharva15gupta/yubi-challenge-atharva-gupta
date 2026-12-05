@@ -82,7 +82,7 @@ class SizedQuote:
 
 
 def sized_quote(fs: FlowSet, mid_yield: float, params: LiquidityParams, size: float) -> SizedQuote:
-    imp = impact_bps(params, size)
+    imp = float(impact_bps(params, size))
     dy = imp * 1e-4
     by, ay = min(mid_yield + dy, YIELD_HI), max(mid_yield - dy, YIELD_LO)
     bid, ask = dirty_from_yield(fs, by), dirty_from_yield(fs, ay)
@@ -138,4 +138,11 @@ def batch_sized_quotes(
         ask = fm.dirty_from_yield(ay)
         dimp = eta * vol_bps * 1e-4 / (2.0 * np.sqrt(size * adv))
         eps = np.where(size > 0, bid / (size * dpdy * dimp), np.nan)
-    return {"impact_bps": imp, "bid_yield": by, "ask_yield": ay, "bid_dirty": bid, "ask_dirty": ask, "demand_elasticity": eps}
+    return {
+        "impact_bps": imp,
+        "bid_yield": by,
+        "ask_yield": ay,
+        "bid_dirty": bid,
+        "ask_dirty": ask,
+        "demand_elasticity": eps,
+    }

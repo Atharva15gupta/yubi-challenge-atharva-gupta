@@ -36,12 +36,33 @@ from .money import CASH_DP, PRICE_DP, YIELD_DP, consideration, fmt
 from .pricing import YIELD_HI, YIELD_LO
 
 OUTPUT_COLUMNS = [
-    "quote_id", "bond_id", "status", "error_code", "error",
-    "settlement_date", "quote_type", "quote_value", "factor",
-    "clean_price", "accrued", "dirty_price", "ytm_pct", "zspread_bps",
-    "macaulay_dur", "modified_dur", "convexity", "dv01", "yield_elasticity",
-    "size_face", "impact_bps", "bid_clean", "ask_clean", "demand_elasticity",
-    "principal", "accrued_cash", "settlement_amount",
+    "quote_id",
+    "bond_id",
+    "status",
+    "error_code",
+    "error",
+    "settlement_date",
+    "quote_type",
+    "quote_value",
+    "factor",
+    "clean_price",
+    "accrued",
+    "dirty_price",
+    "ytm_pct",
+    "zspread_bps",
+    "macaulay_dur",
+    "modified_dur",
+    "convexity",
+    "dv01",
+    "yield_elasticity",
+    "size_face",
+    "impact_bps",
+    "bid_clean",
+    "ask_clean",
+    "demand_elasticity",
+    "principal",
+    "accrued_cash",
+    "settlement_amount",
 ]
 
 
@@ -151,7 +172,8 @@ class PricingEngine:
 
             # ---- 3. quantise + assemble --------------------------------------
             for j, i in enumerate(valid_idx):
-                row_no, raw, q = parsed[i]
+                row_no, raw, _ = parsed[i]
+                q = quotes[j]
                 fs = flows[j]
                 if not ok[j]:
                     results[i] = _reject(row_no, raw, PricingError.code, "price/yield outside admissible range")

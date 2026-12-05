@@ -17,7 +17,6 @@ from hypothesis import strategies as st
 from bondengine.daycount import DayCount
 from bondengine.flows import build_flows
 from bondengine.pricing import clean_from_yield, yield_from_clean
-
 from conftest import bonds
 
 ql = pytest.importorskip("QuantLib")
@@ -45,8 +44,14 @@ def ql_ref_period_drifts(b) -> bool:
 
 def ql_bond(b):
     sched = ql.Schedule(
-        qd(b.issue_date), qd(b.maturity_date), ql.Period(QL_FREQ[b.frequency]), ql.NullCalendar(),
-        ql.Unadjusted, ql.Unadjusted, ql.DateGeneration.Backward, b.eom,
+        qd(b.issue_date),
+        qd(b.maturity_date),
+        ql.Period(QL_FREQ[b.frequency]),
+        ql.NullCalendar(),
+        ql.Unadjusted,
+        ql.Unadjusted,
+        ql.DateGeneration.Backward,
+        b.eom,
         qd(b.first_coupon_date) if b.first_coupon_date else ql.Date(),
         qd(b.last_regular_date) if b.last_regular_date else ql.Date(),
     )
@@ -63,7 +68,9 @@ def ql_bond(b):
     }[b.day_count]
     if b.amortization:
         # QuantLib quotes amortizing bonds per 100 of *current* notional, as we do.
-        bond = ql.AmortizingFixedRateBond(0, list(b.notionals), sched, [b.coupon_rate], dc, ql.Unadjusted, qd(b.issue_date))
+        bond = ql.AmortizingFixedRateBond(
+            0, list(b.notionals), sched, [b.coupon_rate], dc, ql.Unadjusted, qd(b.issue_date)
+        )
     else:
         bond = ql.FixedRateBond(0, 100.0, sched, [b.coupon_rate], dc, ql.Unadjusted, b.redemption)
     return bond, dc
@@ -99,7 +106,7 @@ def test_coupon_amounts_and_accrued_parity_all_daycounts(b, data):
     qb, _ = ql_bond(b)
     ql_cpns = [cf.amount() for cf in qb.cashflows() if ql.as_coupon(cf) is not None]
     assert len(ql_cpns) == len(b.coupon_amounts)
-    for ours, ref in zip(b.coupon_amounts, ql_cpns):
+    for ours, ref in zip(b.coupon_amounts, ql_cpns, strict=True):
         assert ours == pytest.approx(ref, abs=1e-9)
     life = (b.maturity_date - b.issue_date).days
     settle = b.issue_date + timedelta(days=data.draw(st.integers(0, life - 1)))
@@ -107,12 +114,16 @@ def test_coupon_amounts_and_accrued_parity_all_daycounts(b, data):
 
 
 @settings(max_examples=100)
-@given(bonds(day_counts=(DayCount.ACT_ACT_ICMA,), allow_ex=False, allow_first_coupon=False), st.data(), st.floats(0.0, 0.25))
+@given(
+    bonds(day_counts=(DayCount.ACT_ACT_ICMA,), allow_ex=False, allow_first_coupon=False),
+    st.data(),
+    st.floats(0.0, 0.25),
+)
 def test_redemption_schedule_parity(b, data, y):
     """Principal flows (sinking instalments + final redemption) match QuantLib's redemptions."""
     qb, _ = ql_bond(b)
     ql_red = [cf.amount() for cf in qb.cashflows() if ql.as_coupon(cf) is None]
     ours = [a for a in b.principal_amounts if a != 0.0]
     assert len(ours) == len(ql_red)
-    for o, r in zip(ours, ql_red):
+    for o, r in zip(ours, ql_red, strict=True):
         assert o == pytest.approx(r, abs=1e-9)

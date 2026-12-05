@@ -68,16 +68,21 @@ def _s(row: dict, key: str) -> str:
     return "" if v is None else str(v).strip()
 
 
-def _date(row: dict, key: str, required: bool = True) -> date | None:
+def _opt_date(row: dict, key: str) -> date | None:
     raw = _s(row, key)
     if not raw:
-        if required:
-            raise InvalidMarketData(f"missing {key}")
         return None
     try:
         return date.fromisoformat(raw)
     except ValueError:
         raise InvalidMarketData(f"{key}={raw!r} is not an ISO date (YYYY-MM-DD)") from None
+
+
+def _date(row: dict, key: str) -> date:
+    d = _opt_date(row, key)
+    if d is None:
+        raise InvalidMarketData(f"missing {key}")
+    return d
 
 
 def _float(row: dict, key: str, default: float | None = None) -> float:
@@ -131,13 +136,13 @@ def parse_bond(row: dict, calendars: CalendarRegistry) -> FixedRateBond:
             frequency=_int(row, "frequency"),
             day_count=DayCount.parse(_s(row, "day_count")),
             redemption=_float(row, "redemption", 100.0),
-            first_coupon_date=_date(row, "first_coupon_date", required=False),
+            first_coupon_date=_opt_date(row, "first_coupon_date"),
             eom=_bool(row, "eom"),
             bdc=BusinessDayConvention.parse(_s(row, "bdc")),
             calendar=calendars.get(_s(row, "calendar")),
             ex_coupon_days=_int(row, "ex_coupon_days", 0),
             settlement_days=_int(row, "settlement_days", 1),
-            last_regular_date=_date(row, "last_regular_date", required=False),
+            last_regular_date=_opt_date(row, "last_regular_date"),
             amortization=_amortization(row),
         )
     except InvalidMarketData as e:  # a malformed field in a term sheet is a term-sheet error
@@ -157,7 +162,7 @@ def parse_quote(row: dict) -> Quote:
     if qt is QuoteType.CLEAN_PRICE and value <= 0:
         raise InvalidMarketData(f"clean price must be > 0, got {value}")
     trade = _date(row, "trade_date")
-    settle = _date(row, "settlement_date", required=False)
+    settle = _opt_date(row, "settlement_date")
     if settle is not None and settle < trade:
         raise InvalidMarketData(f"settlement_date {settle} before trade_date {trade}")
     return Quote(

@@ -113,7 +113,7 @@ class FixedRateBond:
         """Coupon paid at the end of each period, per 100 of original face."""
         return tuple(
             self.coupon_rate * n * self.accrual_fraction(p.accrual_start, p.accrual_end, p)
-            for p, n in zip(self.schedule, self.notionals)
+            for p, n in zip(self.schedule, self.notionals, strict=True)
         )
 
     @cached_property
@@ -125,7 +125,7 @@ class FixedRateBond:
         return tuple(amts)
 
     @cached_property
-    def leg(self) -> "BondLeg":
+    def leg(self) -> BondLeg:
         """Settlement-independent arrays, computed once per bond and reused by every quote."""
         f = self.frequency
         sched = self.schedule

@@ -23,13 +23,33 @@ from .pricing import clean_from_yield
 from .schedule import add_months, is_month_end
 
 BOND_FIELDS = [
-    "bond_id", "issue_date", "maturity_date", "coupon_pct", "frequency", "day_count",
-    "first_coupon_date", "eom", "bdc", "calendar", "redemption", "ex_coupon_days", "settlement_days",
-    "last_regular_date", "amortization",
+    "bond_id",
+    "issue_date",
+    "maturity_date",
+    "coupon_pct",
+    "frequency",
+    "day_count",
+    "first_coupon_date",
+    "eom",
+    "bdc",
+    "calendar",
+    "redemption",
+    "ex_coupon_days",
+    "settlement_days",
+    "last_regular_date",
+    "amortization",
 ]
 QUOTE_FIELDS = [
-    "quote_id", "bond_id", "trade_date", "settlement_date", "quote_type", "quote_value",
-    "size_face", "base_half_spread_bps", "yield_vol_bps", "adv_face",
+    "quote_id",
+    "bond_id",
+    "trade_date",
+    "settlement_date",
+    "quote_type",
+    "quote_value",
+    "size_face",
+    "base_half_spread_bps",
+    "yield_vol_bps",
+    "adv_face",
 ]
 
 
@@ -106,9 +126,17 @@ def random_bond_row(rng: random.Random, i: int) -> dict:
     if rng.random() < 0.10:
         try:
             b = parse_bond(
-                {"bond_id": "tmp", "issue_date": issue.isoformat(), "maturity_date": maturity.isoformat(),
-                 "coupon_pct": "5", "frequency": str(freq), "day_count": dc.value, "first_coupon_date": first_coupon,
-                 "eom": "Y" if eom else "N", "last_regular_date": last_regular},
+                {
+                    "bond_id": "tmp",
+                    "issue_date": issue.isoformat(),
+                    "maturity_date": maturity.isoformat(),
+                    "coupon_pct": "5",
+                    "frequency": str(freq),
+                    "day_count": dc.value,
+                    "first_coupon_date": first_coupon,
+                    "eom": "Y" if eom else "N",
+                    "last_regular_date": last_regular,
+                },
                 CalendarRegistry(),
             )
             ends = [p.accrual_end for p in b.schedule[:-1]]

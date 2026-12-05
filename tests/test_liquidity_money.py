@@ -20,7 +20,6 @@ from bondengine.liquidity import (
 )
 from bondengine.money import consideration, quantize
 from bondengine.pricing import dirty_from_yield, risk_from_yield
-
 from conftest import bond_and_settle, make_bond
 
 params_st = st.builds(
@@ -83,14 +82,22 @@ def test_max_size_inverts_impact(bs, y, prm, conc):
 def test_batch_quotes_match_scalar():
     fs = build_flows(make_bond(), date(2025, 10, 15))
     fm = FlowMatrix([fs, fs])
-    out = batch_sized_quotes(fm, np.array([0.07, 0.08]), np.array([3.0, 4.0]), np.array([6.0, 7.0]),
-                             np.array([1e8, 2e8]), np.array([5e6, 1e7]))
+    out = batch_sized_quotes(
+        fm,
+        np.array([0.07, 0.08]),
+        np.array([3.0, 4.0]),
+        np.array([6.0, 7.0]),
+        np.array([1e8, 2e8]),
+        np.array([5e6, 1e7]),
+    )
     s = sized_quote(fs, 0.08, LiquidityParams(4.0, 7.0, 2e8), 1e7)
     assert out["bid_dirty"][1] == pytest.approx(s.bid_dirty, rel=1e-13)
     assert out["demand_elasticity"][1] == pytest.approx(s.demand_elasticity, rel=1e-11)
 
 
-@pytest.mark.parametrize("kw", [dict(adv=0.0), dict(adv=-1.0), dict(yield_vol_bps=-1.0), dict(base_half_spread_bps=float("nan"))])
+@pytest.mark.parametrize(
+    "kw", [dict(adv=0.0), dict(adv=-1.0), dict(yield_vol_bps=-1.0), dict(base_half_spread_bps=float("nan"))]
+)
 def test_invalid_liquidity_params(kw):
     base = dict(base_half_spread_bps=1.0, yield_vol_bps=1.0, adv=1e6)
     with pytest.raises(InvalidMarketData):

@@ -8,10 +8,10 @@ from hypothesis import strategies as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from bondengine.bond import FixedRateBond  # noqa: E402
-from bondengine.calendars import BusinessDayConvention, HolidayCalendar  # noqa: E402
-from bondengine.daycount import DayCount  # noqa: E402
-from bondengine.schedule import add_months, is_month_end  # noqa: E402
+from bondengine.bond import FixedRateBond
+from bondengine.calendars import BusinessDayConvention, HolidayCalendar
+from bondengine.daycount import DayCount
+from bondengine.schedule import add_months, is_month_end
 
 # Derandomised: every CI run explores the same examples -> reproducible verdicts.
 settings.register_profile(
@@ -36,8 +36,14 @@ def make_bond(**kw) -> FixedRateBond:
 
 
 @st.composite
-def bonds(draw, day_counts=tuple(DayCount), allow_first_coupon=True, allow_ex=True, allow_back_stub=True,
-          allow_amortization=True):
+def bonds(
+    draw,
+    day_counts=tuple(DayCount),
+    allow_first_coupon=True,
+    allow_ex=True,
+    allow_back_stub=True,
+    allow_amortization=True,
+):
     freq = draw(st.sampled_from([1, 2, 4, 12]))
     issue = date(2005, 1, 1) + timedelta(days=draw(st.integers(0, 365 * 20)))
     months = draw(st.integers(3, 12 * 40))

@@ -6,10 +6,26 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - name: Build image (runs full test suite as a build gate)
-        run: docker build -t yubi-bond-engine:ci .
-      - name: One-command end-to-end run (timed, must finish < 3 min)
+      - name: One-command build + run (lint, types, tests are a build gate; must finish < 3 min)
         run: |
           start=$(date +%s)
-          docker run --rm yubi-bond-engine:ci
-          echo "pipeline wall time: $(( $(date +%s) - start ))s"
+          mkdir -p out && chmod 777 out
+          docker build -t yubi-bond-engine:ci .
+          docker run --rm -v "$PWD/out:/app/out" yubi-bond-engine:ci
+          echo "WALL_S=$(( $(date +%s) - start ))" >> "$GITHUB_ENV"
+      - name: Publish benchmark to the run summary
+        run: |
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json, os
+          b = json.load(open("out/benchmark.json"))
+          e, s, bt, t = b["environment"], b["scalar_ytm_plus_risk"], b["batch_ytm_plus_risk"], b["batch_tick_reprice"]
+          print("## Benchmark (GitHub-hosted Linux runner, inside the Docker image)\n")
+          print(f"Python {e['python']}, numpy {e['numpy']}, {e['cpu_count']} vCPU, {e['platform']}  ")
+          print(f"Workload: {b['workload']['n_quotes']:,} quotes / {b['workload']['n_bonds']:,} bonds / {b['workload']['total_cashflows']:,} cash flows\n")
+          print("| Metric | Value |\n|---|---|")
+          print(f"| `make run` wall time (build + tests + pipeline) | {os.environ['WALL_S']} s |")
+          print(f"| Scalar YTM + risk | p50 {s['p50_us']} us, p99 {s['p99_us']} us, {s['bonds_per_s']:,} bonds/s |")
+          print(f"| Batch YTM + risk | {bt['bonds_per_s']:,} bonds/s ({bt['speedup_vs_scalar']}x), max yield err {bt['max_abs_yield_error']:.1e} |")
+          print(f"| Batch tick reprice | {t['bonds_per_s']:,} bonds/s |")
+          print(f"| End-to-end engine | {b['end_to_end']['quotes_per_s']:,} quotes/s |")
+          PY

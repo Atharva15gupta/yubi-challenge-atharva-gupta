@@ -19,8 +19,8 @@ Rows whose target is outside the admissible bracket come back as NaN with
 
 from __future__ import annotations
 
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from typing import Callable, Sequence
 
 import numpy as np
 
@@ -39,7 +39,7 @@ class BatchRisk:
 
 
 class FlowMatrix:
-    __slots__ = ("n", "nnz", "amounts", "t_periods", "t_years", "row", "starts", "freq", "accrued", "max_flows")
+    __slots__ = ("accrued", "amounts", "freq", "max_flows", "n", "nnz", "row", "starts", "t_periods", "t_years")
 
     def __init__(self, flowsets: Sequence[FlowSet]):
         self.n = len(flowsets)

@@ -35,7 +35,7 @@ def test_one_output_row_per_input_in_order(dataset):
     assert len(rows) == len(parsed) == stats.n_input
     assert stats.n_priced + stats.n_rejected == stats.n_input
     assert stats.n_rejected > 0  # corrupted rows were injected
-    for (row_no, raw, _), out in zip(parsed, rows):
+    for (row_no, raw, _), out in zip(parsed, rows, strict=True):
         assert out["quote_id"] == (raw["quote_id"] or f"row{row_no}")
         assert set(out) == set(OUTPUT_COLUMNS)
         if out["status"] == "REJECTED":

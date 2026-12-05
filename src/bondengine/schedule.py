@@ -22,6 +22,7 @@ from __future__ import annotations
 import calendar as _calendar
 from dataclasses import dataclass
 from datetime import date
+from itertools import pairwise
 
 from .calendars import BusinessDayConvention, HolidayCalendar
 from .errors import InvalidTermSheet
@@ -101,7 +102,7 @@ def build_schedule(
     for i, end in enumerate(coupon_dates):
         if i == 0:
             pts = [g for g in grid if g <= end]  # starts at grid[0] <= issue
-            notional = tuple(zip(pts[:-1], pts[1:]))
+            notional = tuple(pairwise(pts))
         else:
             notional = ((prev, end),)
         periods.append(
@@ -125,7 +126,7 @@ def build_schedule(
                 accrual_start=anchor,
                 accrual_end=maturity,
                 payment_date=calendar.adjust(maturity, bdc),
-                notional=tuple(zip(pts[:-1], pts[1:])),
+                notional=tuple(pairwise(pts)),
             )
         )
     return tuple(periods)

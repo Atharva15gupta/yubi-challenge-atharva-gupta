@@ -1,15 +1,15 @@
 """Coupon schedule generation: regular, stubs, EOM, adjustment, and invariants."""
 
 from datetime import date
+from itertools import pairwise
 
 import pytest
 from hypothesis import given
 
-from bondengine.calendars import BusinessDayConvention, HolidayCalendar, WEEKEND_ONLY
+from bondengine.calendars import WEEKEND_ONLY, BusinessDayConvention, HolidayCalendar
 from bondengine.daycount import icma_fraction
 from bondengine.errors import InvalidTermSheet
 from bondengine.schedule import add_months, build_schedule
-
 from conftest import bonds
 
 D = date
@@ -97,14 +97,14 @@ def test_schedule_invariants(b):
     s = b.schedule
     assert s[0].accrual_start == b.issue_date
     assert s[-1].accrual_end == b.maturity_date
-    for a, c in zip(s, s[1:]):
+    for a, c in pairwise(s):
         assert a.accrual_end == c.accrual_start  # contiguous, no gaps / overlaps
     for p in s:
         assert p.accrual_start < p.accrual_end
         # notional periods tile a superset of the accrual period (front stubs end on it,
         # back stubs start on it), contiguously
         assert p.notional[0][0] <= p.accrual_start and p.notional[-1][1] >= p.accrual_end
-        assert all(a[1] == b[0] for a, b in zip(p.notional, p.notional[1:]))
+        assert all(a[1] == b[0] for a, b in pairwise(p.notional))
         units = icma_fraction(p.accrual_start, p.accrual_end, p.notional, b.frequency) * b.frequency
         if p.is_stub:
             assert 0 < units < len(p.notional) + 1e-12

@@ -1,9 +1,9 @@
 """Command line interface.
 
-    python -m bondengine run      --data data/sample --out out/results.csv
-    python -m bondengine generate --out data/stress --bonds 20000 --quotes 100000 --seed 7
-    python -m bondengine bench    --quotes 100000
-    python -m bondengine pipeline           # what `make run` / `docker run` executes
+python -m bondengine run      --data data/sample --out out/results.csv
+python -m bondengine generate --out data/stress --bonds 20000 --quotes 100000 --seed 7
+python -m bondengine bench    --quotes 100000
+python -m bondengine pipeline           # what `make run` / `docker run` executes
 """
 
 from __future__ import annotations
@@ -47,7 +47,11 @@ def cmd_run(data: Path, out: Path, quiet: bool = False) -> int:
         "quotes_priced": stats.n_priced,
         "quotes_rejected": stats.n_rejected,
         "rejects_by_code": stats.rejects_by_code,
-        "timings_ms": {"load": round(t_load * 1e3, 1), **{k: round(v, 1) for k, v in stats.timings_ms.items()}, "total": round(total * 1e3, 1)},
+        "timings_ms": {
+            "load": round(t_load * 1e3, 1),
+            **{k: round(v, 1) for k, v in stats.timings_ms.items()},
+            "total": round(total * 1e3, 1),
+        },
         "output_sha256": stats.output_sha256,
     }
     if not quiet:

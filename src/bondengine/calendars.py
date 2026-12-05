@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import csv
+from collections.abc import Iterable
 from datetime import date, timedelta
 from enum import Enum
 from pathlib import Path
-from typing import Iterable
 
 from .errors import InvalidMarketData, InvalidTermSheet
 
@@ -20,7 +20,7 @@ class BusinessDayConvention(str, Enum):
     PRECEDING = "PRECEDING"
 
     @classmethod
-    def parse(cls, raw: str) -> "BusinessDayConvention":
+    def parse(cls, raw: str) -> BusinessDayConvention:
         key = str(raw).strip().upper().replace(" ", "_")
         aliases = {
             "": cls.FOLLOWING,
@@ -43,7 +43,7 @@ class BusinessDayConvention(str, Enum):
 class HolidayCalendar:
     """Weekends + an explicit holiday set. Immutable after construction."""
 
-    __slots__ = ("name", "_holidays", "_weekend")
+    __slots__ = ("_holidays", "_weekend", "name")
 
     def __init__(self, name: str, holidays: Iterable[date] = (), weekend: Iterable[int] = (5, 6)):
         self.name = name
@@ -103,7 +103,7 @@ class CalendarRegistry:
             raise InvalidTermSheet(f"unknown calendar {name!r}") from None
 
     @classmethod
-    def from_csv(cls, path: Path | None) -> "CalendarRegistry":
+    def from_csv(cls, path: Path | None) -> CalendarRegistry:
         reg = cls()
         if path is None or not Path(path).exists():
             return reg

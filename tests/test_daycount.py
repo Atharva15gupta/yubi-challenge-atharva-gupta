@@ -74,8 +74,14 @@ def test_icma_requires_reference_periods():
 
 @pytest.mark.parametrize(
     "raw, dc",
-    [("30/360", DayCount.THIRTY_360), ("act/365", DayCount.ACT_365F), ("ACT/ACT", DayCount.ACT_ACT_ICMA),
-     ("Actual/360", DayCount.ACT_360), ("act_act_isda", DayCount.ACT_ACT_ISDA), (" 30E/360 ", DayCount.THIRTY_E_360)],
+    [
+        ("30/360", DayCount.THIRTY_360),
+        ("act/365", DayCount.ACT_365F),
+        ("ACT/ACT", DayCount.ACT_ACT_ICMA),
+        ("Actual/360", DayCount.ACT_360),
+        ("act_act_isda", DayCount.ACT_ACT_ISDA),
+        (" 30E/360 ", DayCount.THIRTY_E_360),
+    ],
 )
 def test_parse_aliases(raw, dc):
     assert DayCount.parse(raw) is dc

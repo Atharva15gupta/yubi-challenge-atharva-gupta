@@ -6,6 +6,7 @@ fail here.
 """
 
 from datetime import timedelta
+from itertools import pairwise
 
 import pytest
 from hypothesis import assume, given
@@ -25,7 +26,6 @@ from bondengine.pricing import (
     yield_from_dirty,
     zspread_from_dirty,
 )
-
 from conftest import bond_and_settle, yields
 
 
@@ -87,8 +87,10 @@ def test_cash_flow_conservation(bs):
     expected = (sum(b.coupon_amounts[k:]) + sum(b.principal_amounts[k:])) * 100.0 / b.notionals[k]
     assert float(fs.amounts.sum()) == pytest.approx(expected, rel=1e-12)
     # principal is fully repaid: sum of principal == outstanding face (at par) + redemption premium
-    assert sum(b.principal_amounts) == pytest.approx(100.0 - b.notionals[-1] + b.notionals[-1] * b.redemption / 100, rel=1e-12)
-    assert all(t2 > t1 for t1, t2 in zip(fs.t_periods, fs.t_periods[1:]))
+    assert sum(b.principal_amounts) == pytest.approx(
+        100.0 - b.notionals[-1] + b.notionals[-1] * b.redemption / 100, rel=1e-12
+    )
+    assert all(t2 > t1 for t1, t2 in pairwise(fs.t_periods))
     assert fs.t_periods[0] > 0
 
 
