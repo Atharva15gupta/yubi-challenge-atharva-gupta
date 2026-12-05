@@ -2,7 +2,7 @@
 **Candidate Name:** Atharva Gupta
 **Institution & Roll Identifier:** VIT | 23BAI11076
 **GitHub Repository Link:** https://github.com/Atharva15gupta/yubi-challenge-atharva-gupta
-**Target Commit Hash:** _<SHA>_
+**Target Commit Hash:** 48266b53950231017e0b1acc99be279b6fae99ee
 
 ## 1. Problem Definition
 Price bonds **deterministically** at high throughput. Day counts, calendars, stub coupons, amortization, ex-coupon accrual, curve construction, price↔yield↔spread transforms and risk must all be exact. Prices must also reflect trade **size**: demand for illiquid credit is price-elastic.
