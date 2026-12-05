@@ -37,7 +37,7 @@ from .pricing import YIELD_HI, YIELD_LO
 
 OUTPUT_COLUMNS = [
     "quote_id", "bond_id", "status", "error_code", "error",
-    "settlement_date", "quote_type", "quote_value",
+    "settlement_date", "quote_type", "quote_value", "factor",
     "clean_price", "accrued", "dirty_price", "ytm_pct", "zspread_bps",
     "macaulay_dur", "modified_dur", "convexity", "dv01", "yield_elasticity",
     "size_face", "impact_bps", "bid_clean", "ask_clean", "demand_elasticity",
@@ -167,6 +167,7 @@ class PricingEngine:
                     "settlement_date": fs.settlement.isoformat(),
                     "quote_type": q.quote_type.value,
                     "quote_value": raw.get("quote_value", "").strip(),
+                    "factor": fmt(fs.factor, 6),
                     "clean_price": fmt(clean, PRICE_DP),
                     "accrued": fmt(fs.accrued, PRICE_DP),
                     "dirty_price": fmt(dirty[j], PRICE_DP),

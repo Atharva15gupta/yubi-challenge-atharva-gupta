@@ -1,3 +1,4 @@
+import dataclasses
 import sys
 from datetime import date, timedelta
 from pathlib import Path
@@ -35,7 +36,8 @@ def make_bond(**kw) -> FixedRateBond:
 
 
 @st.composite
-def bonds(draw, day_counts=tuple(DayCount), allow_first_coupon=True, allow_ex=True):
+def bonds(draw, day_counts=tuple(DayCount), allow_first_coupon=True, allow_ex=True, allow_back_stub=True,
+          allow_amortization=True):
     freq = draw(st.sampled_from([1, 2, 4, 12]))
     issue = date(2005, 1, 1) + timedelta(days=draw(st.integers(0, 365 * 20)))
     months = draw(st.integers(3, 12 * 40))
@@ -53,7 +55,12 @@ def bonds(draw, day_counts=tuple(DayCount), allow_first_coupon=True, allow_ex=Tr
             k += 1
         if len(grid) >= 3:
             first_coupon = grid[-2]
-    return FixedRateBond(
+    last_regular = None
+    if first_coupon is None and allow_back_stub and months >= 6 and draw(st.integers(0, 4)) == 0:
+        lr = add_months(maturity, -draw(st.integers(1, 18))) - timedelta(days=draw(st.integers(0, 20)))
+        if issue < lr < maturity:
+            last_regular = lr
+    bond = FixedRateBond(
         bond_id="H",
         issue_date=issue,
         maturity_date=maturity,
@@ -65,7 +72,14 @@ def bonds(draw, day_counts=tuple(DayCount), allow_first_coupon=True, allow_ex=Tr
         bdc=draw(st.sampled_from(list(BusinessDayConvention))),
         calendar=TEST_CAL,
         ex_coupon_days=draw(st.sampled_from([0, 0, 15])) if allow_ex else 0,
+        last_regular_date=last_regular,
     )
+    if allow_amortization and len(bond.schedule) >= 3 and draw(st.integers(0, 3)) == 0:
+        ends = [p.accrual_end for p in bond.schedule[:-1]]
+        picks = draw(st.lists(st.sampled_from(ends), min_size=1, max_size=min(4, len(ends)), unique=True))
+        pct = draw(st.sampled_from([5.0, 10.0, 12.5, 20.0]))
+        bond = dataclasses.replace(bond, amortization=tuple(sorted((d, pct) for d in picks)))
+    return bond
 
 
 @st.composite

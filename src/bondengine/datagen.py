@@ -25,6 +25,7 @@ from .schedule import add_months, is_month_end
 BOND_FIELDS = [
     "bond_id", "issue_date", "maturity_date", "coupon_pct", "frequency", "day_count",
     "first_coupon_date", "eom", "bdc", "calendar", "redemption", "ex_coupon_days", "settlement_days",
+    "last_regular_date", "amortization",
 ]
 QUOTE_FIELDS = [
     "quote_id", "bond_id", "trade_date", "settlement_date", "quote_type", "quote_value",
@@ -92,6 +93,31 @@ def random_bond_row(rng: random.Random, i: int) -> dict:
         if len(grid) >= 3:
             first_coupon = grid[-2].isoformat()
 
+    # Back stub: anchor the grid on a date that is not a whole number of periods before maturity.
+    last_regular = ""
+    if not first_coupon and rng.random() < 0.08 and tenor_m >= 24:
+        lr = add_months(maturity, -rng.randrange(1, 12 // freq + 6)) - timedelta(days=rng.randrange(0, 10))
+        if issue < lr < maturity:
+            last_regular = lr.isoformat()
+
+    # Sinking fund: repay a share of face on some of the last coupon dates.
+    amort = ""
+    if rng.random() < 0.10:
+        try:
+            b = parse_bond(
+                {"bond_id": "tmp", "issue_date": issue.isoformat(), "maturity_date": maturity.isoformat(),
+                 "coupon_pct": "5", "frequency": str(freq), "day_count": dc.value, "first_coupon_date": first_coupon,
+                 "eom": "Y" if eom else "N", "last_regular_date": last_regular},
+                CalendarRegistry(),
+            )
+            ends = [p.accrual_end for p in b.schedule[:-1]]
+            n = min(len(ends), rng.choice([2, 3, 4]))
+            if n >= 1:
+                pct = round(rng.uniform(40, 90) / (n + 1), 2)
+                amort = "|".join(f"{d.isoformat()}:{pct}" for d in ends[-n:])
+        except BondEngineError:
+            amort = ""
+
     return {
         "bond_id": f"BND{i:06d}",
         "issue_date": issue.isoformat(),
@@ -106,6 +132,8 @@ def random_bond_row(rng: random.Random, i: int) -> dict:
         "redemption": "100",
         "ex_coupon_days": rng.choice([0, 0, 0, 15]),
         "settlement_days": rng.choice([0, 1, 1, 1, 2]),
+        "last_regular_date": last_regular,
+        "amortization": amort,
     }
 
 

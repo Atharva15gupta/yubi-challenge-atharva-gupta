@@ -101,8 +101,10 @@ def test_schedule_invariants(b):
         assert a.accrual_end == c.accrual_start  # contiguous, no gaps / overlaps
     for p in s:
         assert p.accrual_start < p.accrual_end
-        # notional periods tile a superset of the accrual period
-        assert p.notional[0][0] <= p.accrual_start and p.notional[-1][1] == p.accrual_end
+        # notional periods tile a superset of the accrual period (front stubs end on it,
+        # back stubs start on it), contiguously
+        assert p.notional[0][0] <= p.accrual_start and p.notional[-1][1] >= p.accrual_end
+        assert all(a[1] == b[0] for a, b in zip(p.notional, p.notional[1:]))
         units = icma_fraction(p.accrual_start, p.accrual_end, p.notional, b.frequency) * b.frequency
         if p.is_stub:
             assert 0 < units < len(p.notional) + 1e-12
@@ -111,3 +113,41 @@ def test_schedule_invariants(b):
         if b.bdc is not BusinessDayConvention.UNADJUSTED:
             assert b.calendar.is_business_day(p.payment_date)
         assert abs((p.payment_date - p.accrual_end).days) <= 7
+
+
+def test_short_back_stub():
+    s = build_schedule(D(2024, 1, 15), D(2027, 3, 1), 2, WEEKEND_ONLY, U, last_regular=D(2027, 1, 15))
+    assert s[-2].accrual_end == D(2027, 1, 15) and s[-1].accrual_start == D(2027, 1, 15)
+    assert s[-1].accrual_end == D(2027, 3, 1) and s[-1].is_stub
+    assert s[-1].notional == ((D(2027, 1, 15), D(2027, 7, 15)),)  # rolls forward from the anchor
+    assert not any(p.is_stub for p in s[:-1])
+    units = icma_fraction(D(2027, 1, 15), D(2027, 3, 1), s[-1].notional, 2) * 2
+    assert units == pytest.approx(45 / 181, abs=1e-15)
+
+
+def test_long_back_stub():
+    s = build_schedule(D(2024, 1, 15), D(2027, 10, 1), 2, WEEKEND_ONLY, U, last_regular=D(2027, 1, 15))
+    assert s[-1].notional == ((D(2027, 1, 15), D(2027, 7, 15)), (D(2027, 7, 15), D(2028, 1, 15)))
+    units = icma_fraction(D(2027, 1, 15), D(2027, 10, 1), s[-1].notional, 2) * 2
+    assert 1.0 < units < 2.0
+
+
+def test_front_and_back_stub_together():
+    s = build_schedule(D(2024, 3, 20), D(2027, 9, 1), 2, WEEKEND_ONLY, U, last_regular=D(2027, 6, 15))
+    assert s[0].is_stub and s[-1].is_stub
+    assert s[0].accrual_end == D(2024, 6, 15)
+
+
+@pytest.mark.parametrize("lr", [D(2024, 1, 15), D(2027, 3, 1), D(2028, 1, 1)])
+def test_back_stub_anchor_must_be_inside_life(lr):
+    with pytest.raises(InvalidTermSheet):
+        build_schedule(D(2024, 1, 15), D(2027, 3, 1), 2, WEEKEND_ONLY, U, last_regular=lr)
+
+
+def test_stub_notional_keeps_coupon_cycle():
+    """Day-31 cycle, short first coupon ending on a clamped 28 Feb: the notional period
+    starts on 31 Aug (the bond's real previous coupon date), not 28 Aug (QuantLib)."""
+    s = build_schedule(D(2005, 1, 1), D(2005, 10, 1), 2, WEEKEND_ONLY, U, last_regular=D(2005, 8, 31))
+    assert s[0].accrual_end == D(2005, 2, 28)
+    assert s[0].notional == ((D(2004, 8, 31), D(2005, 2, 28)),)
+    assert s[-1].notional == ((D(2005, 8, 31), D(2006, 2, 28)),)

@@ -128,3 +128,45 @@ def test_bad_term_sheets_rejected():
         make_bond(redemption=0.0)
     with pytest.raises(InvalidTermSheet):
         make_bond(ex_coupon_days=-1)
+
+
+# ------------------------------------------------------------- amortizing bonds
+SINK = ((D(2031, 2, 6), 25.0), (D(2032, 2, 6), 25.0))
+
+
+def test_amortizing_bond_prices_at_par_at_coupon_yield():
+    """Quoted per 100 of current face, an amortizing bond yielding its coupon is at par - before and after sinks."""
+    b = make_bond(amortization=SINK)
+    for settle in (D(2025, 2, 6), D(2031, 8, 6), D(2032, 2, 6)):
+        fs = build_flows(b, settle)
+        assert clean_from_yield(fs, 0.0726) == pytest.approx(100.0, abs=1e-10)
+    assert build_flows(b, D(2031, 8, 6)).factor == pytest.approx(0.75)
+    assert build_flows(b, D(2032, 6, 1)).factor == pytest.approx(0.50)
+
+
+def test_amortizing_coupons_accrue_on_outstanding():
+    b = make_bond(amortization=SINK)
+    i = next(i for i, p in enumerate(b.schedule) if p.accrual_start == D(2032, 2, 6))
+    assert b.notionals[i] == 50.0
+    assert b.coupon_amounts[i] == pytest.approx(7.26 / 2 * 0.5, abs=1e-12)
+    assert sum(b.principal_amounts) == pytest.approx(100.0)
+
+
+def test_amortizing_ex_coupon_buyer_misses_coupon_and_instalment():
+    b = make_bond(amortization=SINK, ex_coupon_days=15)
+    fs = build_flows(b, D(2031, 1, 30))  # inside record window before the 25% sink on 6 Feb 2031
+    assert fs.ex_coupon and fs.factor == pytest.approx(0.75)  # buyer holds post-sink face
+    assert fs.pay_dates[0] == D(2031, 8, 6)  # first flow is the *next* coupon
+    assert fs.amounts[0] == pytest.approx(3.63, abs=1e-12)  # per 100 of current face
+
+
+@pytest.mark.parametrize(
+    "amort",
+    [((D(2031, 2, 7), 10.0),),  # not a coupon date
+     ((D(2033, 2, 6), 10.0),),  # maturity is not an instalment date
+     ((D(2031, 2, 6), 60.0), (D(2032, 2, 6), 40.0)),  # repays 100% before maturity
+     ((D(2031, 2, 6), -5.0),)],
+)
+def test_bad_amortization_rejected(amort):
+    with pytest.raises(InvalidTermSheet):
+        make_bond(amortization=amort)

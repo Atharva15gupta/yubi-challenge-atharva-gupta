@@ -42,6 +42,7 @@ class FlowSet:
     t_years: np.ndarray  # ACT/365F time from settlement to payment date (curve pricing)
     pay_ordinals: np.ndarray  # adjusted payment dates (proleptic ordinals)
     ex_coupon: bool
+    factor: float = 1.0  # outstanding / original face for the buyer (amortizing bonds)
 
     @property
     def n(self) -> int:
@@ -76,10 +77,18 @@ def build_flows(bond: FixedRateBond, settle: date) -> FlowSet:
     first = f * icma_fraction(settle, cur.accrual_end, cur.notional, f)
     # Sequential cumulative sum: t_j = first + u_{k+1} + ... + u_j
     t = np.cumsum(np.concatenate(([first], leg.units[k + 1 :])))
-    amts = leg.coupons[k:].copy()
+    last = len(leg.coupons) - 1
+    amts = leg.coupons[k:] + leg.principal[k:]
+    outstanding = leg.notionals[k]
     if ex:
-        amts[0] = 0.0
-    amts[-1] += bond.redemption
+        # Coupon k (and any sinking instalment on that date) goes to the record-date
+        # holder. The final redemption is still paid to the buyer.
+        amts[0] = leg.principal[k] if k == last else 0.0
+        if k < last:
+            outstanding = leg.notionals[k + 1]
+    # Express everything per 100 of the face the buyer actually holds.
+    if outstanding != 100.0:
+        amts = amts * (100.0 / outstanding)
     pays = leg.pay_ordinals[k:]
     keep = amts != 0.0  # zero-coupon intermediate dates carry no flow
     if not keep.all():
@@ -95,4 +104,5 @@ def build_flows(bond: FixedRateBond, settle: date) -> FlowSet:
         t_years=(pays - s_ord) / 365.0,
         pay_ordinals=pays,
         ex_coupon=ex,
+        factor=float(outstanding) / 100.0,
     )

@@ -7,7 +7,8 @@ Schemas (header row required; extra columns ignored):
 
 bonds.csv   bond_id, issue_date, maturity_date, coupon_pct, frequency, day_count,
             [first_coupon_date], [eom], [bdc], [calendar], [redemption],
-            [ex_coupon_days], [settlement_days]
+            [ex_coupon_days], [settlement_days], [last_regular_date],
+            [amortization]   e.g. "2030-02-06:25|2031-02-06:25" (date:% of original face)
 quotes.csv  quote_id, bond_id, trade_date, [settlement_date], quote_type,
             quote_value, size_face, [base_half_spread_bps], [yield_vol_bps], [adv_face]
             quote_type in {CLEAN_PRICE (per 100), YIELD (pct), ZSPREAD (bps)}
@@ -100,6 +101,20 @@ def _int(row: dict, key: str, default: int | None = None) -> int:
     return int(v)
 
 
+def _amortization(row: dict) -> tuple[tuple[date, float], ...]:
+    raw = _s(row, "amortization")
+    if not raw:
+        return ()
+    out = []
+    for part in raw.split("|"):
+        try:
+            d, pct = part.split(":")
+            out.append((date.fromisoformat(d.strip()), float(pct)))
+        except ValueError:
+            raise InvalidMarketData(f"amortization entry {part!r} is not 'YYYY-MM-DD:pct'") from None
+    return tuple(sorted(out))
+
+
 def _bool(row: dict, key: str) -> bool:
     return _s(row, key).upper() in {"1", "TRUE", "Y", "YES"}
 
@@ -121,6 +136,8 @@ def parse_bond(row: dict, calendars: CalendarRegistry) -> FixedRateBond:
             calendar=calendars.get(_s(row, "calendar")),
             ex_coupon_days=_int(row, "ex_coupon_days", 0),
             settlement_days=_int(row, "settlement_days", 1),
+            last_regular_date=_date(row, "last_regular_date", required=False),
+            amortization=_amortization(row),
         )
     except InvalidMarketData as e:  # a malformed field in a term sheet is a term-sheet error
         raise InvalidTermSheet(str(e)) from None

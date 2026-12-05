@@ -54,7 +54,7 @@ def test_risk_bounds(bs, y):
     assert r.convexity > 0 and r.dv01 > 0
     # Macaulay duration is a PV-weighted average time, hence <= time of last flow (ICMA vs ACT/365 slack).
     assert r.macaulay_duration <= years_to_last_cf * 1.01 + 0.02
-    if b.coupon_rate == 0.0:  # zero-coupon: duration == maturity in period units
+    if b.coupon_rate == 0.0 and not b.amortization:  # bullet zero: duration == maturity in period units
         assert r.macaulay_duration == pytest.approx(fs.t_periods[-1] / b.frequency, rel=1e-12)
 
 
@@ -71,7 +71,7 @@ def test_accrued_bounded_by_current_coupon(bs):
     b, s = bs
     fs = build_flows(b, s)
     k = next(i for i, p in enumerate(b.schedule) if p.accrual_end > s)
-    cpn = b.coupon_amounts[k]
+    cpn = b.coupon_amounts[k] * 100.0 / b.notionals[k]  # per 100 of the face accruing in period k
     if fs.ex_coupon:
         assert -cpn - 1e-12 <= fs.accrued <= 0
     else:
@@ -84,13 +84,15 @@ def test_cash_flow_conservation(bs):
     b, s = bs
     fs = build_flows(b, s)
     k = next(i for i, p in enumerate(b.schedule) if p.accrual_end > s)
-    expected = sum(b.coupon_amounts[k:]) + b.redemption
-    assert float(fs.amounts.sum()) == pytest.approx(expected, rel=1e-13)
+    expected = (sum(b.coupon_amounts[k:]) + sum(b.principal_amounts[k:])) * 100.0 / b.notionals[k]
+    assert float(fs.amounts.sum()) == pytest.approx(expected, rel=1e-12)
+    # principal is fully repaid: sum of principal == outstanding face (at par) + redemption premium
+    assert sum(b.principal_amounts) == pytest.approx(100.0 - b.notionals[-1] + b.notionals[-1] * b.redemption / 100, rel=1e-12)
     assert all(t2 > t1 for t1, t2 in zip(fs.t_periods, fs.t_periods[1:]))
     assert fs.t_periods[0] > 0
 
 
-@given(bond_and_settle(allow_ex=False), st.floats(0.0, 0.2))
+@given(bond_and_settle(allow_ex=False, allow_amortization=False), st.floats(0.0, 0.2))
 def test_clean_price_continuous_across_coupon_date(bs, y):
     """Clean price must not jump when a coupon is paid (dirty drops by the coupon)."""
     b, _ = bs

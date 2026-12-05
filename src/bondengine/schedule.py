@@ -8,6 +8,10 @@ Rules (market standard for bullet bonds):
   (31 Jan -> 30 Nov -> 30 Sep ... would be wrong).
 * Any irregularity therefore lands at the **front**: a short first coupon by
   default, or a long first coupon when ``first_coupon_date`` skips grid dates.
+* A **back stub** is requested with ``last_regular_date`` (the penultimate
+  coupon date): the grid is then anchored there instead of at maturity, and
+  the final period [last_regular, maturity] is short or long. Its ICMA
+  notional periods roll *forward* from the anchor (ICMA Rule 251).
 * Accrual uses **unadjusted** dates; payment dates are business-day adjusted.
 * Each period carries its ICMA *notional* periods so ACT/ACT-ICMA accrual and
   the discounting exponent are exact for regular periods and stubs alike.
@@ -59,6 +63,7 @@ def build_schedule(
     bdc: BusinessDayConvention,
     first_coupon: date | None = None,
     eom: bool = False,
+    last_regular: date | None = None,
 ) -> tuple[CouponPeriod, ...]:
     if frequency not in VALID_FREQUENCIES:
         raise InvalidTermSheet(f"frequency must be one of {VALID_FREQUENCIES}, got {frequency}")
@@ -66,23 +71,28 @@ def build_schedule(
         raise InvalidTermSheet(f"maturity {maturity} must be after issue {issue}")
     if first_coupon is not None and not (issue < first_coupon <= maturity):
         raise InvalidTermSheet(f"first_coupon_date {first_coupon} must lie in (issue, maturity]")
+    if last_regular is not None and not (issue < last_regular < maturity):
+        raise InvalidTermSheet(f"last_regular_date {last_regular} must lie in (issue, maturity)")
+    if first_coupon is not None and last_regular is not None and first_coupon > last_regular:
+        raise InvalidTermSheet("first_coupon_date must not be after last_regular_date")
 
     step = 12 // frequency
-    anchor_eom = eom and is_month_end(maturity)
+    anchor = last_regular if last_regular is not None else maturity
+    anchor_eom = eom and is_month_end(anchor)
 
-    # Grid descending from maturity until we reach a date <= issue.
-    grid = [maturity]
+    # Grid descending from the anchor until we reach a date <= issue.
+    grid = [anchor]
     k = 1
     while grid[-1] > issue:
-        grid.append(add_months(maturity, -k * step, anchor_eom))
+        grid.append(add_months(anchor, -k * step, anchor_eom))
         k += 1
-    grid.reverse()  # ascending: grid[0] <= issue < grid[1] ... grid[-1] == maturity
+    grid.reverse()  # ascending: grid[0] <= issue < grid[1] ... grid[-1] == anchor
 
     coupon_dates = grid[1:]
     if first_coupon is not None:
         if first_coupon not in coupon_dates:
             raise InvalidTermSheet(
-                f"first_coupon_date {first_coupon} is not on the coupon grid rolled back from maturity"
+                f"first_coupon_date {first_coupon} is not on the coupon grid rolled back from {anchor}"
             )
         coupon_dates = [d for d in coupon_dates if d >= first_coupon]
 
@@ -103,4 +113,19 @@ def build_schedule(
             )
         )
         prev = end
+
+    if last_regular is not None:  # back stub: notional periods roll forward from the anchor
+        pts = [anchor]
+        j = 1
+        while pts[-1] < maturity:
+            pts.append(add_months(anchor, j * step, anchor_eom))
+            j += 1
+        periods.append(
+            CouponPeriod(
+                accrual_start=anchor,
+                accrual_end=maturity,
+                payment_date=calendar.adjust(maturity, bdc),
+                notional=tuple(zip(pts[:-1], pts[1:])),
+            )
+        )
     return tuple(periods)
