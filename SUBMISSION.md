@@ -1,8 +1,8 @@
 **Submission Header:** Problem 1 – High-Precision Bond Pricing Engine
 **Candidate Name:** Atharva Gupta
 **Institution & Roll Identifier:** VIT | 23BAI11076
-**GitHub Repository Link:** _<URL>_
-**Target Commit Hash:** _<SHA>_
+**GitHub Repository Link:** https://github.com/Atharva15gupta/yubi-challenge-atharva-gupta
+**Target Commit Hash:** 35629ebcdc19a8b02e04446ce074c0115e773fad
 
 ## 1. Problem Definition
 Price bonds **deterministically** at high throughput. Day counts, calendars, stub coupons, ex-coupon accrued interest, price↔yield↔spread transforms and risk must all be exact. Prices must also reflect trade **size**: demand for illiquid credit is price-elastic.
