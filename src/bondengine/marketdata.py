@@ -12,7 +12,8 @@ bonds.csv   bond_id, issue_date, maturity_date, coupon_pct, frequency, day_count
 quotes.csv  quote_id, bond_id, trade_date, [settlement_date], quote_type,
             quote_value, size_face, [base_half_spread_bps], [yield_vol_bps], [adv_face]
             quote_type in {CLEAN_PRICE (per 100), YIELD (pct), ZSPREAD (bps)}
-curve.csv   tenor_years, zero_rate_pct        (continuously compounded)
+curve.csv   tenor_years, zero_rate_pct        (continuously compounded), or
+par_curve.csv tenor_years, par_yield_pct, [frequency=2]   (bootstrapped)
 holidays.csv calendar, date
 """
 
@@ -27,7 +28,7 @@ from pathlib import Path
 
 from .bond import FixedRateBond
 from .calendars import BusinessDayConvention, CalendarRegistry
-from .curve import ZeroCurve
+from .curve import ZeroCurve, bootstrap_par_curve
 from .daycount import DayCount
 from .errors import BondEngineError, InvalidMarketData, InvalidTermSheet
 
@@ -205,10 +206,26 @@ def load_quotes(path: Path) -> list[tuple[int, dict, Quote | BondEngineError]]:
 
 
 def load_curve(path: Path | None) -> ZeroCurve | None:
-    if path is None or not Path(path).exists():
+    """Zero curve from ``curve.csv`` (zero rates) or, if absent, bootstrapped from
+    ``par_curve.csv`` in the same directory (columns: tenor_years, par_yield_pct, [frequency])."""
+    if path is None:
         return None
-    rows = sorted(_read_rows(path), key=lambda r: float(r["tenor_years"]))
-    return ZeroCurve(
-        [_float(r, "tenor_years") for r in rows],
-        [_float(r, "zero_rate_pct") / 100.0 for r in rows],
-    )
+    path = Path(path)
+    if path.exists():
+        rows = sorted(_read_rows(path), key=lambda r: float(r["tenor_years"]))
+        return ZeroCurve(
+            [_float(r, "tenor_years") for r in rows],
+            [_float(r, "zero_rate_pct") / 100.0 for r in rows],
+        )
+    par = path.with_name("par_curve.csv")
+    if par.exists():
+        rows = sorted(_read_rows(par), key=lambda r: float(r["tenor_years"]))
+        freqs = {_int(r, "frequency", 2) for r in rows}
+        if len(freqs) != 1:
+            raise InvalidMarketData("par_curve.csv must use a single coupon frequency")
+        return bootstrap_par_curve(
+            [_float(r, "tenor_years") for r in rows],
+            [_float(r, "par_yield_pct") / 100.0 for r in rows],
+            freqs.pop(),
+        )
+    return None

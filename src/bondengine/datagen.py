@@ -51,15 +51,16 @@ def write_holidays(path: Path, years: range = range(2000, 2071)) -> None:
 
 
 def write_curve(path: Path, rng: random.Random) -> None:
+    """Writes a semi-annual par-yield curve (``par_curve.csv``); the engine bootstraps it."""
     level = rng.uniform(0.055, 0.07)
     slope = rng.uniform(0.002, 0.012)
     tenors = [0.25, 0.5, 1, 2, 3, 5, 7, 10, 15, 20, 30, 40]
-    with open(path, "w", newline="", encoding="utf-8") as fh:
+    with open(path.with_name("par_curve.csv"), "w", newline="", encoding="utf-8") as fh:
         w = csv.writer(fh, lineterminator="\n")
-        w.writerow(["tenor_years", "zero_rate_pct"])
+        w.writerow(["tenor_years", "par_yield_pct", "frequency"])
         for t in tenors:
             r = level + slope * (1 - pow(2.718281828, -t / 4.0))
-            w.writerow([t, f"{r * 100:.4f}"])
+            w.writerow([t, f"{r * 100:.4f}", 2])
 
 
 def random_bond_row(rng: random.Random, i: int) -> dict:

@@ -81,7 +81,7 @@ def test_byte_identical_output_across_runs(dataset, tmp_path):
 def test_generator_is_seed_deterministic(tmp_path):
     generate(tmp_path / "a", 50, 200, seed=3)
     generate(tmp_path / "b", 50, 200, seed=3)
-    for f in ("bonds.csv", "quotes.csv", "curve.csv"):
+    for f in ("bonds.csv", "quotes.csv", "par_curve.csv"):
         assert (tmp_path / "a" / f).read_bytes() == (tmp_path / "b" / f).read_bytes()
 
 
